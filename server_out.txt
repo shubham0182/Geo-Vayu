@@ -1,0 +1,2 @@
+Connected to SQLite at C:\Users\Admin\Desktop\webapp\india-climate-digital-twin\backend\data\climate.db
+India Climate Digital Twin API running on port 5000

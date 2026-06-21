@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Geo Vayu | Climate Intelligence</title>
+  <link rel="stylesheet" href="india-climate-digital-twin/frontend/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.min.css">
+</head>
+<body>
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loading-content">
+      <i class="fas fa-cloud-sun-rain loading-icon"></i>
+      <h1 class="loading-title">Geo Vayu</h1>
+      <p class="loading-subtitle">Climate Intelligence Platform</p>
+      <div class="loading-bar-container">
+        <div class="loading-bar" id="loadingBar"></div>
+      </div>
+      <p class="loading-status" id="loadingStatus">Initializing...</p>
+    </div>
+  </div>
+  <div class="app-container">
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h2 id="pageTitle">Geo Vayu Dashboard</h2>
+          <div class="topbar-meta">
+            <span id="pageSubtitle">National climate overview & monitoring</span>
+            <span class="meta-sep">·</span>
+            <span id="currentDateTime"></span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="settings-icon" onclick="navigateTo('settings')" title="Settings">
+            <i class="fas fa-cog"></i>
+          </div>
+          <div class="notification-bell" onclick="toggleNotifications()">
+            <i class="fas fa-bell"></i>
+            <span class="notification-badge" id="notifBadge">0</span>
+          </div>
+          <div class="user-profile" id="userProfile">
+            <button class="login-btn" id="loginBtn" onclick="showLoginModal()">
+              <i class="fas fa-sign-in-alt"></i>
+              <span>Login</span>
+            </button>
+            <div class="user-avatar" id="userAvatar" style="display:none">
+              <img id="userPic" src="" alt="">
+              <span id="userName">User</span>
+              <i class="fas fa-chevron-down"></i>
+              <div class="user-dropdown" id="userDropdown">
+                <a href="#" onclick="navigateTo('settings');document.getElementById('userDropdown')?.classList.remove('open')"><i class="fas fa-cog"></i> Settings</a>
+                <a href="#" onclick="logoutUser()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-wrapper">
+
+        <!-- ====== DASHBOARD PAGE ====== -->
+        <div id="page-dashboard" class="page active-page">
+          <div class="overview-cards">
+            <div class="glass-card overview-card temp-card">
+              <div class="card-icon"><i class="fas fa-temperature-high"></i></div>
+              <div class="card-info">
+                <span class="card-label">Avg Temperature</span>
+                <span class="card-value" id="avgTemp">0°C</span>
+              </div>
+            </div>
+            <div class="glass-card overview-card rain-card">
+              <div class="card-icon"><i class="fas fa-cloud-rain"></i></div>
+              <div class="card-info">
+                <span class="card-label">Avg Rainfall</span>
+                <span class="card-value" id="avgRainfall">0 mm</span>
+              </div>
+            </div>
+            <div class="glass-card overview-card humidity-card">
+              <div class="card-icon"><i class="fas fa-tint"></i></div>
+              <div class="card-info">
+                <span class="card-label">Avg Humidity</span>
+                <span class="card-value" id="avgHumidity">0%</span>
+              </div>
+            </div>
+            <div class="glass-card overview-card aqi-card">
+              <div class="card-icon"><i class="fas fa-wind"></i></div>
+              <div class="card-info">
+                <span class="card-label">Avg AQI</span>
+                <span class="card-value" id="avgAQI">0</span>
+              </div>
+            </div>
+            <div class="glass-card overview-card risk-card">
+              <div class="card-icon"><i class="fas fa-shield-alt"></i></div>
+              <div class="card-info">
+                <span class="card-label">Climate Risk Index</span>
+                <span class="card-value" id="riskIndex">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="glass-card map-card">
+              <div class="card-header">
+                <h3><i class="fas fa-map-marked-alt"></i> India Climate Map</h3>
+                <div class="layer-controls">
+                  <select id="layerSelect" onchange="changeMapLayer(this.value)">
+                    <option value="temperature">Temperature</option>
+                    <option value="rainfall">Rainfall</option>
+                    <option value="humidity">Humidity</option>
+                    <option value="aqi">Air Quality</option>
+                  </select>
+                  <select id="stateSelect">
+                    <option value="">All States</option>
+                  </select>
+                </div>
+              </div>
+              <div id="indiaMap"></div>
+            </div>
+
+            <div class="glass-card alerts-card">
+              <div class="card-header">
+                <h3><i class="fas fa-exclamation-triangle"></i> Real-Time Alerts</h3>
+                <span class="alert-count" id="alertCount">0 Active</span>
+              </div>
+              <div class="alerts-list" id="alertsList">
+                <div class="alert-placeholder">No active alerts</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid-2">
+            <div class="glass-card">
+              <div class="card-header">
+                <h3><i class="fas fa-chart-line"></i> Temperature Trends</h3>
+              </div>
+              <canvas id="tempChart"></canvas>
+            </div>
+            <div class="glass-card">
+              <div class="card-header">
+                <h3><i class="fas fa-tint"></i> Humidity & Rainfall</h3>
+              </div>
+              <canvas id="humidityRainChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card digital-twin-panel">
+            <div class="card-header">
+              <h3><i class="fas fa-cube"></i> Digital Twin Live Panel</h3>
+              <span class="live-badge"><i class="fas fa-circle"></i> LIVE</span>
+            </div>
+            <div class="twin-metrics">
+              <div class="twin-metric" id="twinTemp">
+                <div class="metric-icon"><i class="fas fa-temperature-high"></i></div>
+                <div class="metric-value">0°C</div>
+                <div class="metric-label">Temperature</div>
+                <div class="metric-bar"><div class="metric-fill" style="width:0%"></div></div>
+              </div>
+              <div class="twin-metric" id="twinRainfall">
+                <div class="metric-icon"><i class="fas fa-cloud-rain"></i></div>
+                <div class="metric-value">0 mm</div>
+                <div class="metric-label">Rainfall</div>
+                <div class="metric-bar"><div class="metric-fill" style="width:0%"></div></div>
+              </div>
+              <div class="twin-metric" id="twinHumidity">
+                <div class="metric-icon"><i class="fas fa-tint"></i></div>
+                <div class="metric-value">0%</div>
+                <div class="metric-label">Humidity</div>
+                <div class="metric-bar"><div class="metric-fill" style="width:0%"></div></div>
+              </div>
+              <div class="twin-metric" id="twinWind">
+                <div class="metric-icon"><i class="fas fa-wind"></i></div>
+                <div class="metric-value">0 km/h</div>
+                <div class="metric-label">Wind Speed</div>
+                <div class="metric-bar"><div class="metric-fill" style="width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ====== ANALYTICS PAGE ====== -->
+        <div id="page-analytics" class="page">
+          <div class="analytics-controls">
+            <div class="control-group">
+              <label>State</label>
+              <select id="analyticsState" onchange="loadAnalytics()">
+                <option value="">All States</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label>Time Range</label>
+              <select id="analyticsRange" onchange="loadAnalytics()">
+                <option value="7">Last 7 Days</option>
+                <option value="30" selected>Last 30 Days</option>
+                <option value="90">Last 90 Days</option>
+                <option value="365">Last Year</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="analytics-grid">
+            <div class="glass-card chart-card">
+              <div class="card-header">
+                <h3><i class="fas fa-temperature-high"></i> Temperature Trends</h3>
+                <span class="chart-type">Line Chart</span>
+              </div>
+              <canvas id="tempTrendChart"></canvas>
+            </div>
+            <div class="glass-card chart-card">
+              <div class="card-header">
+                <h3><i class="fas fa-cloud-rain"></i> Rainfall Trends</h3>
+                <span class="chart-type">Area Chart</span>
+              </div>
+              <canvas id="rainfallTrendChart"></canvas>
+            </div>
+            <div class="glass-card chart-card">
+              <div class="card-header">
+                <h3><i class="fas fa-wind"></i> AQI Analysis</h3>
+                <span class="chart-type">Bar Chart</span>
+              </div>
+              <canvas id="aqiChart"></canvas>
+            </div>
+            <div class="glass-card chart-card full-width">
+              <div class="card-header">
+                <h3><i class="fas fa-chart-bar"></i> State Comparison</h3>
+                <span class="chart-type">Multi-Series</span>
+              </div>
+              <canvas id="stateComparisonChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card insight-card">
+            <div class="card-header">
+              <h3><i class="fas fa-robot"></i> AI Insights</h3>
+              <button class="btn-sm" onclick="generateAnalyticsInsights()"><i class="fas fa-sync"></i> Refresh</button>
+            </div>
+            <div id="insightsContainer">
+              <p class="insight-placeholder">Select a state to generate AI insights.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ====== SIMULATION PAGE ====== -->
+        <div id="page-simulation" class="page">
+          <div class="simulation-layout">
+            <div class="glass-card simulation-controls">
+              <h3><i class="fas fa-sliders-h"></i> Scenario Controls</h3>
+              <div class="control-group">
+                <label>State</label>
+                <select id="simState">
+                  <option value="">Select State</option>
+                </select>
+              </div>
+              <div class="control-group">
+                <label>District <small>(optional)</small></label>
+                <select id="simDistrict">
+                  <option value="">All Districts</option>
+                </select>
+              </div>
+              <div class="control-group">
+                <label>Date Range</label>
+                <div class="date-range">
+                  <input type="date" id="simDateFrom">
+                  <input type="date" id="simDateTo">
+                </div>
+              </div>
+
+              <h4>Temperature Scenarios</h4>
+              <div class="scenario-options">
+                <label class="scenario-option">
+                  <input type="radio" name="tempScenario" value="+1" checked>
+                  <span>+1°C Warming</span>
+                </label>
+                <label class="scenario-option">
+                  <input type="radio" name="tempScenario" value="+2">
+                  <span>+2°C Warming</span>
+                </label>
+                <label class="scenario-option">
+                  <input type="radio" name="tempScenario" value="+3">
+                  <span>+3°C Warming</span>
+                </label>
+              </div>
+
+              <h4>Rainfall Scenarios</h4>
+              <div class="scenario-options">
+                <label class="scenario-option">
+                  <input type="radio" name="rainScenario" value="low">
+                  <span>Low</span>
+                </label>
+                <label class="scenario-option">
+                  <input type="radio" name="rainScenario" value="medium" checked>
+                  <span>Medium</span>
+                </label>
+                <label class="scenario-option">
+                  <input type="radio" name="rainScenario" value="high">
+                  <span>High</span>
+                </label>
+              </div>
+
+              <h4>Emission Scenarios</h4>
+              <div class="scenario-options">
+                <label class="scenario-option">
+                  <input type="radio" name="emissionScenario" value="low">
+                  <span>Low Carbon</span>
+                </label>
+                <label class="scenario-option">
+                  <input type="radio" name="emissionScenario" value="moderate" checked>
+                  <span>Moderate</span>
+                </label>
+                <label class="scenario-option">
+                  <input type="radio" name="emissionScenario" value="high">
+                  <span>High Carbon</span>
+                </label>
+              </div>
+
+              <button class="btn-primary btn-full" onclick="runSimulation()">
+                <i class="fas fa-play"></i> Run Simulation
+              </button>
+            </div>
+
+            <div class="simulation-results">
+              <div class="glass-card">
+                <div class="card-header">
+                  <h3><i class="fas fa-chart-line"></i> Simulation Results</h3>
+                  <span id="simStatus">Ready</span>
+                </div>
+                <div class="sim-metrics">
+                  <div class="sim-metric">
+                    <span class="sim-label">Avg Temperature</span>
+                    <span class="sim-value" id="simAvgTemp">0<small>°C</small></span>
+                  </div>
+                  <div class="sim-metric">
+                    <span class="sim-label">Total Rainfall</span>
+                    <span class="sim-value" id="simAvgRain">0<small>mm</small></span>
+                  </div>
+                  <div class="sim-metric">
+                    <span class="sim-label">Avg Humidity</span>
+                    <span class="sim-value" id="simAvgHumidity">0<small>%</small></span>
+                  </div>
+                  <div class="sim-metric">
+                    <span class="sim-label">Avg AQI</span>
+                    <span class="sim-value" id="simAvgAQI">0</span>
+                  </div>
+                </div>
+                <canvas id="simChart"></canvas>
+              </div>
+
+              <div class="glass-card">
+                <div class="card-header">
+                  <h3><i class="fas fa-list"></i> Monthly Projections</h3>
+                </div>
+                <div class="sim-table-wrapper">
+                  <table class="sim-table">
+                    <thead>
+                      <tr>
+                        <th>Month</th>
+                        <th>Temp (°C)</th>
+                        <th>Rainfall (mm)</th>
+                        <th>Humidity (%)</th>
+                        <th>AQI</th>
+                      </tr>
+                    </thead>
+                    <tbody id="simTableBody">
+                      <tr><td colspan="5">Run a simulation to see results</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ====== REPORTS PAGE ====== -->
+        <div id="page-reports" class="page">
+          <div class="reports-grid">
+            <div class="glass-card report-form-card">
+              <h3><i class="fas fa-cog"></i> Report Configuration</h3>
+              <form id="reportForm">
+                <div class="form-group">
+                  <label>Report Title</label>
+                  <input type="text" id="reportTitle" placeholder="e.g., Gujarat Climate Analysis">
+                </div>
+                <div class="form-group">
+                  <label>State</label>
+                  <select id="reportState">
+                    <option value="">Select State</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Report Type</label>
+                  <select id="reportType">
+                    <option value="climate">Climate Report</option>
+                    <option value="risk">Risk Assessment</option>
+                    <option value="prediction">Prediction Report</option>
+                    <option value="comprehensive">Comprehensive</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Format</label>
+                  <div class="format-options">
+                    <label class="format-option">
+                      <input type="radio" name="reportFormat" value="pdf" checked>
+                      <i class="fas fa-file-pdf"></i> PDF
+                    </label>
+                    <label class="format-option">
+                      <input type="radio" name="reportFormat" value="excel">
+                      <i class="fas fa-file-excel"></i> Excel
+                    </label>
+                  </div>
+                </div>
+                <button type="submit" class="btn-primary btn-full">
+                  <i class="fas fa-file-download"></i> Generate Report
+                </button>
+              </form>
+            </div>
+
+            <div class="glass-card report-preview-card">
+              <h3><i class="fas fa-file-alt"></i> Report Preview</h3>
+              <div id="reportPreview">
+                <div class="preview-placeholder">
+                  <i class="fas fa-file"></i>
+                  <p>Configure and generate a report to see preview</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card risk-assessment-card">
+            <div class="card-header">
+              <h3><i class="fas fa-shield-alt"></i> Climate Risk Assessment</h3>
+              <button class="btn-sm" onclick="assessRisk()"><i class="fas fa-sync"></i> Assess Now</button>
+            </div>
+            <div class="risk-grid">
+              <div class="risk-item flood">
+                <div class="risk-header"><i class="fas fa-water"></i> Flood Risk</div>
+                <div class="risk-gauge">
+                  <canvas id="floodGauge" width="200" height="120"></canvas>
+                  <span class="risk-value" id="floodValue">0</span>
+                </div>
+              </div>
+              <div class="risk-item heatwave">
+                <div class="risk-header"><i class="fas fa-sun"></i> Heatwave Risk</div>
+                <div class="risk-gauge">
+                  <canvas id="heatwaveGauge" width="200" height="120"></canvas>
+                  <span class="risk-value" id="heatwaveValue">0</span>
+                </div>
+              </div>
+              <div class="risk-item cyclone">
+                <div class="risk-header"><i class="fas fa-cyclone"></i> Cyclone Risk</div>
+                <div class="risk-gauge">
+                  <canvas id="cycloneGauge" width="200" height="120"></canvas>
+                  <span class="risk-value" id="cycloneValue">0</span>
+                </div>
+              </div>
+              <div class="risk-item drought">
+                <div class="risk-header"><i class="fas fa-seedling"></i> Drought Risk</div>
+                <div class="risk-gauge">
+                  <canvas id="droughtGauge" width="200" height="120"></canvas>
+                  <span class="risk-value" id="droughtValue">0</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ====== SETTINGS PAGE ====== -->
+        <div id="page-settings" class="page">
+          <button class="btn-ghost back-btn" onclick="navigateTo('dashboard')"><i class="fas fa-arrow-left"></i> Back to Dashboard</button>
+          <div class="settings-layout">
+
+            <div class="settings-sidebar">
+              <div class="settings-profile-card">
+                <div class="settings-avatar">
+                  <i class="fas fa-user"></i>
+                </div>
+                <div class="settings-profile-info">
+                  <strong id="settingsUserName">Guest User</strong>
+                  <span id="settingsUserEmail">Not signed in</span>
+                </div>
+                <button class="btn-primary settings-profile-btn" id="settingsLoginBtn">
+<i class="fas fa-sign-in-alt"></i><span> Sign In</span>
+                </button>
+              </div>
+              <nav class="settings-nav">
+                <a href="#" class="settings-nav-item active" data-section="preferences" onclick="switchSettingsSection('preferences')">
+                  <i class="fas fa-sliders-h"></i> Preferences
+                </a>
+                <a href="#" class="settings-nav-item" data-section="display" onclick="switchSettingsSection('display')">
+                  <i class="fas fa-palette"></i> Display
+                </a>
+                <a href="#" class="settings-nav-item" data-section="notifications" onclick="switchSettingsSection('notifications')">
+                  <i class="fas fa-bell"></i> Notifications
+                </a>
+                <a href="#" class="settings-nav-item" data-section="about" onclick="switchSettingsSection('about')">
+                  <i class="fas fa-info-circle"></i> About
+                </a>
+                <a href="#" class="settings-nav-item" data-section="system" onclick="switchSettingsSection('system'); checkApiStatus()">
+                  <i class="fas fa-microchip"></i> System
+                </a>
+              </nav>
+            </div>
+
+            <div class="settings-main">
+              <div id="settings-preferences" class="settings-section active">
+                <div class="settings-section-header">
+                  <h2>Preferences</h2>
+                  <p>Customize your experience</p>
+                </div>
+                <div class="glass-card settings-card">
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-thermometer-half"></i>
+                      <div>
+                        <strong>Temperature Unit</strong>
+                        <span>Choose between Celsius and Fahrenheit</span>
+                      </div>
+                    </div>
+                    <select class="settings-select" id="tempUnit" onchange="applySettings()">
+                      <option value="celsius">°C Celsius</option>
+                      <option value="fahrenheit">°F Fahrenheit</option>
+                    </select>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-map"></i>
+                      <div>
+                        <strong>Default Map Layer</strong>
+                        <span>Initial data layer on the climate map</span>
+                      </div>
+                    </div>
+                    <select class="settings-select" id="mapLayer" onchange="applySettings()">
+                      <option value="temperature">Temperature</option>
+                      <option value="rainfall">Rainfall</option>
+                      <option value="humidity">Humidity</option>
+                      <option value="aqi">Air Quality</option>
+                    </select>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-globe"></i>
+                      <div>
+                        <strong>Language</strong>
+                        <span>Interface language</span>
+                      </div>
+                    </div>
+                    <select class="settings-select">
+                      <option value="en">English</option>
+                      <option value="hi">हिन्दी (Hindi)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-display" class="settings-section">
+                <div class="settings-section-header">
+                  <h2>Display</h2>
+                  <p>Visual appearance settings</p>
+                </div>
+                <div class="glass-card settings-card">
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-moon"></i>
+                      <div>
+                        <strong>Dark Theme</strong>
+                        <span>Switch between light and dark color scheme</span>
+                      </div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="darkTheme" onchange="applySettings()">
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-chart-line"></i>
+                      <div>
+                        <strong>Chart Animations</strong>
+                        <span>Animate charts when loading data</span>
+                      </div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="chartAnimations" checked onchange="applySettings()">
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-notifications" class="settings-section">
+                <div class="settings-section-header">
+                  <h2>Notifications</h2>
+                  <p>Manage alerts and updates</p>
+                </div>
+                <div class="glass-card settings-card">
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-bell-slash"></i>
+                      <div>
+                        <strong>Alert Sound</strong>
+                        <span>Play a sound when new alerts arrive</span>
+                      </div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="alertSound" checked onchange="applySettings()">
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-sync"></i>
+                      <div>
+                        <strong>Auto-refresh</strong>
+                        <span>Automatically refresh live data</span>
+                      </div>
+                    </div>
+                    <label class="toggle">
+                      <input type="checkbox" id="autoRefresh" checked onchange="applySettings()">
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-clock"></i>
+                      <div>
+                        <strong>Refresh Interval</strong>
+                        <span>How often the live panel updates</span>
+                      </div>
+                    </div>
+                    <select class="settings-select" id="refreshInterval" onchange="applySettings()">
+                      <option value="5000">5 seconds</option>
+                      <option value="15000">15 seconds</option>
+                      <option value="30000" selected>30 seconds</option>
+                      <option value="60000">1 minute</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-about" class="settings-section">
+                <div class="settings-section-header">
+                  <h2>About</h2>
+                  <p>App information</p>
+                </div>
+                <div class="glass-card settings-card">
+                  <div class="settings-about-content">
+                    <div class="settings-about-logo">
+                      <i class="fas fa-cloud-sun-rain"></i>
+                    </div>
+                    <h3>Geo Vayu</h3>
+                    <span class="settings-version">Version 1.0.0</span>
+                    <p class="settings-about-desc">
+                      AI-Powered National Climate Intelligence Platform. Real-time climate monitoring, predictive analytics, and digital twin simulations for India.
+                    </p>
+                    <div class="settings-about-details">
+                      <div class="settings-about-detail">
+                        <span class="detail-label">Data Sources</span>
+                        <span class="detail-value">IMD, ISRO, CPCB</span>
+                      </div>
+                      <div class="settings-about-detail">
+                        <span class="detail-label">Technology</span>
+                        <span class="detail-value">ML Models · Digital Twin · Real-time API</span>
+                      </div>
+                      <div class="settings-about-detail">
+                        <span class="detail-label">License</span>
+                        <span class="detail-value">Demonstration Purpose</span>
+                      </div>
+                    </div>
+                    <p class="settings-copyright">&copy; 2026 Geo Vayu. All data is for demonstration purposes.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-system" class="settings-section">
+                <div class="settings-section-header">
+                  <div class="settings-section-header-left">
+                    <h2>System Status</h2>
+                    <p>API connectivity and service health</p>
+                  </div>
+                  <button class="settings-reset-btn" onclick="checkApiStatus()"><i class="fas fa-sync"></i> Refresh</button>
+                </div>
+                <div class="glass-card settings-card" id="apiStatusList">
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-server"></i>
+                      <div>
+                        <strong>Backend Server</strong>
+                        <span>Core API service</span>
+                      </div>
+                    </div>
+                    <span class="api-status status-checking">Checking...</span>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-database"></i>
+                      <div>
+                        <strong>Database</strong>
+                        <span>PostgreSQL connection</span>
+                      </div>
+                    </div>
+                    <span class="api-status status-checking">Checking...</span>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-cloud-sun"></i>
+                      <div>
+                        <strong>Climate API</strong>
+                        <span>Weather data endpoints</span>
+                      </div>
+                    </div>
+                    <span class="api-status status-checking">Checking...</span>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-brain"></i>
+                      <div>
+                        <strong>AI Prediction Service</strong>
+                        <span>Python ML models</span>
+                      </div>
+                    </div>
+                    <span class="api-status status-checking">Checking...</span>
+                  </div>
+                  <div class="settings-item">
+                    <div class="settings-item-left">
+                      <i class="fas fa-map-marked-alt"></i>
+                      <div>
+                        <strong>External Weather API</strong>
+                        <span>Open-Meteo data source</span>
+                      </div>
+                    </div>
+                    <span class="api-status status-checking">Checking...</span>
+                  </div>
+                  <div class="settings-item" style="border-bottom:none">
+                    <div class="settings-item-left">
+                      <i class="fas fa-globe"></i>
+                      <div>
+                        <strong>Map Tiles</strong>
+                        <span>OpenStreetMap tile server</span>
+                      </div>
+                    </div>
+                    <span class="api-status status-checking">Checking...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </main>
+    <nav class="bottom-nav" id="bottomNav">
+      <a href="#" class="nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')">
+        <i class="fas fa-home"></i>
+        <span>Dashboard</span>
+      </a>
+      <a href="#" class="nav-item" data-page="analytics" onclick="navigateTo('analytics')">
+        <i class="fas fa-chart-bar"></i>
+        <span>Analytics</span>
+      </a>
+      <a href="#" class="nav-item" data-page="simulation" onclick="navigateTo('simulation')">
+        <i class="fas fa-cube"></i>
+        <span>Simulation</span>
+      </a>
+      <a href="#" class="nav-item" data-page="reports" onclick="navigateTo('reports')">
+        <i class="fas fa-file-alt"></i>
+        <span>Reports</span>
+      </a>
+      <a href="#" class="nav-item" data-page="settings" onclick="navigateTo('settings')">
+        <i class="fas fa-cog"></i>
+        <span>Settings</span>
+      </a>
+    </nav>
+  </div>
+
+  <div class="login-overlay" id="loginOverlay" onclick="closeLoginModal(event)">
+    <div class="login-modal" onclick="event.stopPropagation()">
+      <button class="login-close" onclick="closeLoginModal()"><i class="fas fa-times"></i></button>
+      <div class="login-header">
+        <i class="fas fa-cloud-sun-rain"></i>
+        <h2>Welcome to Geo Vayu</h2>
+        <p>Sign in to access personalized climate insights</p>
+      </div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="login-error" id="loginError"></div>
+        <div class="login-field">
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="your@email.com" required autocomplete="email">
+        </div>
+        <div class="login-field">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn-primary btn-full" id="loginSubmitBtn">
+          <span class="login-btn-text"><i class="fas fa-sign-in-alt"></i> Sign In</span>
+          <span class="login-btn-loader" style="display:none"><i class="fas fa-circle-notch fa-spin"></i> Signing in...</span>
+        </button>
+        <div class="login-forgot">
+          <a href="#" onclick="handleForgotPassword(event)">Forgot password?</a>
+        </div>
+      </form>
+      <div class="login-divider"><span>or continue with</span></div>
+      <div class="google-btn-wrapper" id="googleButtonWrapper">
+        <button class="google-btn" onclick="handleGoogleLogin()">
+          <svg viewBox="0 0 48 48" width="20" height="20"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.54 28.59A14.5 14.5 0 0 1 9.5 24c0-1.59.28-3.14.76-4.59l-7.98-6.19A23.99 23.99 0 0 0 0 24c0 3.77.87 7.35 2.56 10.56l7.98-5.97z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 5.97C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+          <span>Sign in with Google</span>
+        </button>
+      </div>
+      <p class="login-footer">Demo: use any email & password</p>
+    </div>
+  </div>
+
+  <div class="notification-panel" id="notificationPanel">
+    <div class="notif-header">
+      <h4>Notifications</h4>
+      <button onclick="toggleNotifications()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="notif-list" id="notifList">
+      <div class="notif-placeholder">No notifications</div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="india-climate-digital-twin/frontend/js/api.js"></script>
+  <script src="india-climate-digital-twin/frontend/js/app.js"></script>
+</body>
+</html>
